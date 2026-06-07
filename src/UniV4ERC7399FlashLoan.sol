@@ -57,7 +57,7 @@ contract UniV4ERC7399FlashLoan is IUnlockCallback, IERC7399 {
         (success, returnData) = callbackAddress.call(
             abi.encodeWithSelector(callbackSelector, initiator, address(POOL_MANAGER), asset, amount, 0, callbackData)
         );
-        if (!success) _bubbleRevert();
+        if (!success) _bubbleRevert(returnData);
 
         // The callback must have paid `amount` back to the PoolManager by now.
         POOL_MANAGER.settle();
@@ -96,10 +96,9 @@ contract UniV4ERC7399FlashLoan is IUnlockCallback, IERC7399 {
     }
 
     /// @dev Reverts with the exact return data from a failed external callback call.
-    function _bubbleRevert() private pure {
+    function _bubbleRevert(bytes memory returnData) private pure {
         assembly ("memory-safe") {
-            returndatacopy(0, 0, returndatasize())
-            revert(0, returndatasize())
+            revert(add(returnData, 0x20), mload(returnData))
         }
     }
 
