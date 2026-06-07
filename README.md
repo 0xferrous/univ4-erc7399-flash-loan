@@ -1,10 +1,10 @@
 # ERC-7399 Flash Loans for Uniswap v4
 
-ERC-7399 flash lender wrapper backed by Uniswap v4 PoolManager flash accounting.
+[ERC-7399](https://eips.ethereum.org/EIPS/eip-7399) flash lender wrapper backed by Uniswap v4 PoolManager flash accounting.
 
 ## Contract
 
-- `src/UniV4ERC7399FlashLoan.sol`
+- [`src/UniV4ERC7399FlashLoan.sol`](src/UniV4ERC7399FlashLoan.sol)
 
 The wrapper uses `PoolManager.unlock` to:
 
