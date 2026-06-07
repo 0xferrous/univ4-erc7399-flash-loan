@@ -46,7 +46,11 @@ contract UniV4ERC7399FlashLoan is IUnlockCallback, IERC7399 {
             bytes24 callback
         ) = abi.decode(data, (address, address, address, uint256, bytes, bytes24));
 
-        (address callbackAddress, bytes4 callbackSelector) = _decodeCallback(callback);
+        // External function pointers are ABI encoded as 20 bytes of address followed by 4 bytes of selector.
+        // forge-lint: disable-next-line(unsafe-typecast)
+        address callbackAddress = address(bytes20(callback));
+        // forge-lint: disable-next-line(unsafe-typecast)
+        bytes4 callbackSelector = bytes4(callback << 160);
 
         // Send the borrowed funds out of the PoolManager, then mark the currency as synced so
         // `settle` can account for the callback repayment.
@@ -57,7 +61,11 @@ contract UniV4ERC7399FlashLoan is IUnlockCallback, IERC7399 {
         (success, returnData) = callbackAddress.call(
             abi.encodeWithSelector(callbackSelector, initiator, address(POOL_MANAGER), asset, amount, 0, callbackData)
         );
-        if (!success) _bubbleRevert(returnData);
+        if (!success) {
+            assembly ("memory-safe") {
+                revert(add(returnData, 0x20), mload(returnData))
+            }
+        }
 
         // The callback must have paid `amount` back to the PoolManager by now.
         POOL_MANAGER.settle();
@@ -84,22 +92,6 @@ contract UniV4ERC7399FlashLoan is IUnlockCallback, IERC7399 {
         function(address, address, address, uint256, uint256, bytes memory) external returns (bytes memory) callback
     ) external withSelfInitiated returns (bytes memory) {
         return POOL_MANAGER.unlock(abi.encode(msg.sender, loanReceiver, asset, amount, data, callback));
-    }
-
-    /// @dev Splits an ABI encoded external function pointer into its target address and selector.
-    function _decodeCallback(bytes24 callback) private pure returns (address callbackAddress, bytes4 callbackSelector) {
-        // External function pointers are ABI encoded as 20 bytes of address followed by 4 bytes of selector.
-        // forge-lint: disable-next-line(unsafe-typecast)
-        callbackAddress = address(bytes20(callback));
-        // forge-lint: disable-next-line(unsafe-typecast)
-        callbackSelector = bytes4(callback << 160);
-    }
-
-    /// @dev Reverts with the exact return data from a failed external callback call.
-    function _bubbleRevert(bytes memory returnData) private pure {
-        assembly ("memory-safe") {
-            revert(add(returnData, 0x20), mload(returnData))
-        }
     }
 
     /// @dev Sets the transient self-initiation guard for the duration of the PoolManager unlock.
